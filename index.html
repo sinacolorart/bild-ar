@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bild zum Leben erwecken</title>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#111;font-family:system-ui,sans-serif;color:#fff}
+  #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#111;text-align:center;padding:24px}
+  #start button{font-size:18px;padding:14px 28px;border:0;border-radius:999px;background:#fff;color:#111}
+  #hint{position:fixed;left:0;right:0;bottom:24px;z-index:5;text-align:center;font-size:15px;opacity:.9;pointer-events:none;text-shadow:0 1px 4px #000}
+  #err{color:#f88}
+</style>
+</head>
+<body>
+<div id="start">
+  <h2>Bild zum Leben erwecken</h2>
+  <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
+  <button id="go">Start</button>
+  <p id="err"></p>
+</div>
+<div id="hint" hidden>Kamera auf das Bild richten …</div>
+
+<a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; filterMinCF:0.0001; filterBeta:0.001"
+         color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
+         vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+  <a-assets>
+    <video id="vid" src="./video.mp4" preload="auto" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
+  </a-assets>
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity id="target" mindar-image-target="targetIndex: 0">
+    <!-- Breite 1, Höhe = Seitenverhältnis des Bildes -->
+    <a-video src="#vid" position="0 0 0.01" width="1" height="1.007" rotation="0 0 0"></a-video>
+  </a-entity>
+</a-scene>
+
+<script>
+  const video = document.getElementById('vid');
+  const hint = document.getElementById('hint');
+  const target = document.getElementById('target');
+  target.addEventListener('targetFound', () => { hint.hidden = true; video.play(); });
+  target.addEventListener('targetLost', () => { hint.hidden = false; video.pause(); });
+
+  document.getElementById('go').addEventListener('click', async () => {
+    try {
+      // Videowiedergabe per Nutzerklick freischalten (nötig auf iOS/Android)
+      await video.play(); video.pause(); video.currentTime = 0;
+    } catch(e) {}
+    try {
+      const sys = document.getElementById('scene').systems['mindar-image-system'];
+      await sys.start();
+      document.getElementById('start').style.display = 'none';
+      hint.hidden = false;
+    } catch (e) {
+      document.getElementById('err').textContent = 'Kamera konnte nicht gestartet werden. Bitte Kamera-Zugriff erlauben und die Seite über https öffnen.';
+    }
+  });
+</script>
+</body>
+</html>

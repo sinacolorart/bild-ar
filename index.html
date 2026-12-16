@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bild zum Leben erwecken</title>
 <style>
-  html,body{margin:0;height:100%;background:#111;font-family:system-ui,sans-serif;color:#fff}
+  html{background:#000}
+  html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:#fff}
+  body{background:transparent}
+  a-scene{background:transparent}
+  .a-canvas{background:transparent!important}
   #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#111;text-align:center;padding:24px}
   #start button{font-size:18px;padding:14px 28px;border:0;border-radius:999px;background:#fff;color:#111}
   #start button:disabled{opacity:.5}
@@ -19,7 +23,7 @@
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
   <button id="go" disabled>Lade …</button>
   <p id="msg"></p>
-  <p style="opacity:.4;font-size:12px">Version 4</p>
+  <p style="opacity:.4;font-size:12px">Version 5</p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
 

@@ -20,6 +20,7 @@
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
   <button id="go">Start</button>
   <p id="msg"></p>
+  <p style="opacity:.4;font-size:12px">Version 3</p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
 
@@ -35,6 +36,11 @@
   </a-entity>
 </a-scene>
 
+<script>
+  window.addEventListener('error', e => { const m=document.getElementById('msg'); if(m) m.textContent='Fehler: '+e.message; });
+  window.addEventListener('unhandledrejection', e => { const m=document.getElementById('msg'); if(m) m.textContent='Fehler: '+(e.reason&&e.reason.message||e.reason); });
+  if (typeof AFRAME === 'undefined') { document.getElementById('msg').textContent = 'Die Bibliotheken (A-Frame/MindAR) konnten nicht geladen werden. Bitte Internetverbindung prüfen.'; }
+</script>
 <script>
   AFRAME.registerComponent('video-plane', {
     init() {

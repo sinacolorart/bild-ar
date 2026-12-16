@@ -11,7 +11,7 @@
   #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#111;text-align:center;padding:24px}
   #start button{font-size:18px;padding:14px 28px;border:0;border-radius:999px;background:#fff;color:#111}
   #hint{position:fixed;left:0;right:0;bottom:24px;z-index:5;text-align:center;font-size:15px;opacity:.9;pointer-events:none;text-shadow:0 1px 4px #000}
-  #err{color:#f88;max-width:320px}
+  #msg{color:#fc8;max-width:320px;min-height:1.4em}
 </style>
 </head>
 <body>
@@ -19,59 +19,72 @@
   <h2>Bild zum Leben erwecken</h2>
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
   <button id="go">Start</button>
-  <p id="err"></p>
+  <p id="msg"></p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
 
-<a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; filterMinCF:0.0001; filterBeta:0.001"
+<!-- Video liegt außerhalb von a-assets, damit iOS Safari nicht aufs Vorladen wartet -->
+<video id="vid" src="./video.mp4" loop playsinline webkit-playsinline preload="auto" style="display:none"></video>
+
+<a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no"
          color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
          vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
-  <a-assets>
-    <video id="vid" src="./video.mp4" preload="auto" loop playsinline webkit-playsinline crossorigin="anonymous"></video>
-  </a-assets>
   <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
   <a-entity id="target" mindar-image-target="targetIndex: 0">
-    <!-- Breite 1, Höhe = Seitenverhältnis des Bildes -->
-    <a-video src="#vid" position="0 0 0.01" width="1" height="1.007" rotation="0 0 0"></a-video>
+    <a-entity video-plane position="0 0 0.01"></a-entity>
   </a-entity>
 </a-scene>
 
 <script>
+  AFRAME.registerComponent('video-plane', {
+    init() {
+      const v = document.getElementById('vid');
+      const tex = new THREE.VideoTexture(v);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.007), new THREE.MeshBasicMaterial({ map: tex }));
+      this.el.setObject3D('mesh', mesh);
+    }
+  });
+
   const video = document.getElementById('vid');
   const hint = document.getElementById('hint');
   const target = document.getElementById('target');
   const scene = document.getElementById('scene');
-  const err = document.getElementById('err');
+  const msg = document.getElementById('msg');
   const btn = document.getElementById('go');
 
   target.addEventListener('targetFound', () => { hint.hidden = true; video.play(); });
   target.addEventListener('targetLost', () => { hint.hidden = false; video.pause(); });
   scene.addEventListener('arReady', () => { document.getElementById('start').style.display = 'none'; hint.hidden = false; });
-  scene.addEventListener('arError', () => { err.textContent = 'Fehler beim Start der Kamera oder beim Laden von targets.mind.'; btn.disabled = false; });
+  scene.addEventListener('arError', () => { msg.textContent = 'Fehler beim Start (Kamera oder targets.mind).'; btn.disabled = false; });
 
-  btn.addEventListener('click', async () => {
-    err.textContent = '';
-    btn.disabled = true;
-    // Videowiedergabe per Klick freischalten (iOS), ohne darauf zu warten
-    video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => {});
-
-    // 1) Ist targets.mind erreichbar?
+  async function checkTarget() {
     try {
       const r = await fetch('./targets.mind', { method: 'HEAD', cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-    } catch (e) {
-      err.textContent = 'Die Datei targets.mind wurde nicht gefunden. Sie muss im selben Ordner wie index.html liegen und genau so heißen.';
-      btn.disabled = false; return;
-    }
+      return r.ok;
+    } catch (e) { return false; }
+  }
 
-    // 2) Kamera + Erkennung starten
-    err.textContent = 'Kamera wird gestartet …';
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    msg.textContent = 'Kamera wird gestartet …';
+    // Videowiedergabe per Klick freischalten (iOS)
+    video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => {});
+
+    const slow = setTimeout(async () => {
+      msg.textContent = (await checkTarget())
+        ? 'Das dauert ungewöhnlich lange. Bitte Safari komplett schließen und neu versuchen.'
+        : 'Die Datei targets.mind wurde nicht gefunden.';
+      btn.disabled = false;
+    }, 20000);
+
     try {
       if (!scene.hasLoaded) await new Promise(res => scene.addEventListener('loaded', res, { once: true }));
       await scene.systems['mindar-image-system'].start();
-      err.textContent = '';
+      clearTimeout(slow);
     } catch (e) {
-      err.textContent = 'Start fehlgeschlagen: ' + (e && e.message ? e.message : e);
+      clearTimeout(slow);
+      msg.textContent = 'Start fehlgeschlagen: ' + (e && e.message ? e.message : e);
       btn.disabled = false;
     }
   });

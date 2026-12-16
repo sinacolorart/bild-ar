@@ -24,7 +24,7 @@
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
   <button id="go" disabled>Lade …</button>
   <p id="msg"></p>
-  <p style="opacity:.4;font-size:12px">Version 6</p>
+  <p style="opacity:.4;font-size:12px">Version 7</p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
 
@@ -74,7 +74,7 @@
     });
 
     document.getElementById('sceneHolder').innerHTML = `
-      <a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; warmupTolerance: 2; missTolerance: 10"
+      <a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; filterMinCF: 0.0001; filterBeta: 1000; warmupTolerance: 5; missTolerance: 30"
                color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
                vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
         <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>

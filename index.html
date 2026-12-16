@@ -14,6 +14,7 @@
   #start button{font-size:18px;padding:14px 28px;border:0;border-radius:999px;background:#fff;color:#111}
   #start button:disabled{opacity:.5}
   #sceneHolder{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden}
+  #reset{position:fixed;right:16px;bottom:24px;z-index:6;font-size:15px;padding:10px 18px;border:0;border-radius:999px;background:rgba(255,255,255,.9);color:#111}
   #hint{position:fixed;left:0;right:0;bottom:24px;z-index:5;text-align:center;font-size:15px;opacity:.9;pointer-events:none;text-shadow:0 1px 4px #000}
   #msg{color:#fc8;max-width:320px;min-height:1.4em}
 </style>
@@ -24,9 +25,10 @@
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
   <button id="go" disabled>Lade …</button>
   <p id="msg"></p>
-  <p style="opacity:.4;font-size:12px">Version 7</p>
+  <p style="opacity:.4;font-size:12px">Version 8</p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
+<button id="reset" hidden>Neu erkennen</button>
 
 <!-- Video liegt außerhalb von a-assets, damit iOS Safari nicht aufs Vorladen wartet -->
 <video id="vid" src="./video.mp4" loop playsinline webkit-playsinline preload="auto" style="display:none"></video>
@@ -79,14 +81,55 @@
                vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
         <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
         <a-entity id="target" mindar-image-target="targetIndex: 0">
-          <a-entity video-plane position="0 0 0.01"></a-entity>
         </a-entity>
+        <a-entity id="frozen" visible="false"><a-entity video-plane position="0 0 0.01"></a-entity></a-entity>
       </a-scene>`;
 
     const scene = document.getElementById('scene');
     const target = document.getElementById('target');
-    target.addEventListener('targetFound', () => { hint.hidden = true; video.play(); });
-    target.addEventListener('targetLost', () => { hint.hidden = false; video.pause(); });
+    const frozenEl = document.getElementById('frozen');
+    const resetBtn = document.getElementById('reset');
+    let collecting = false, frozen = false, samples = [];
+    const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+
+    target.addEventListener('targetFound', () => { if (frozen) return; collecting = true; samples = []; hint.hidden = true; });
+    target.addEventListener('targetLost', () => { if (frozen) return; collecting = false; samples = []; hint.hidden = false; });
+
+    function freezeNow() {
+      // Mittelwert aus mehreren Bildern für eine ruhige, genaue Position
+      const n = samples.length, ref = samples[0].q;
+      const p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(0, 0, 0, 0);
+      samples.forEach(x => {
+        p.add(x.p); s.add(x.s);
+        const sign = x.q.dot(ref) < 0 ? -1 : 1;
+        q.x += sign * x.q.x; q.y += sign * x.q.y; q.z += sign * x.q.z; q.w += sign * x.q.w;
+      });
+      p.divideScalar(n); s.divideScalar(n); q.normalize();
+      const o = frozenEl.object3D;
+      o.matrixAutoUpdate = false;
+      o.matrix.compose(p, q, s);
+      o.matrixWorldNeedsUpdate = true;
+      o.visible = true;
+      collecting = false; frozen = true;
+      video.currentTime = 0; video.play();
+      resetBtn.hidden = false;
+    }
+    (function loop() {
+      if (collecting && target.object3D.visible) {
+        target.object3D.matrix.decompose(P, Q, S);
+        samples.push({ p: P.clone(), q: Q.clone(), s: S.clone() });
+        if (samples.length >= 15) freezeNow();
+      }
+      requestAnimationFrame(loop);
+    })();
+
+    resetBtn.addEventListener('click', () => {
+      frozen = false; collecting = false; samples = [];
+      frozenEl.object3D.visible = false;
+      video.pause(); video.currentTime = 0;
+      resetBtn.hidden = true; hint.hidden = false;
+      if (target.object3D.visible) { collecting = true; hint.hidden = true; }
+    });
     scene.addEventListener('arReady', () => { document.getElementById('start').style.display = 'none'; hint.hidden = false; });
     scene.addEventListener('arError', () => { msg.textContent = 'Fehler beim Start (Kamera oder targets.mind).'; btn.disabled = false; });
 

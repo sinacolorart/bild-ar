@@ -4,12 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bild zum Leben erwecken</title>
-<script src="https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#111;font-family:system-ui,sans-serif;color:#fff}
   #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#111;text-align:center;padding:24px}
   #start button{font-size:18px;padding:14px 28px;border:0;border-radius:999px;background:#fff;color:#111}
+  #start button:disabled{opacity:.5}
   #hint{position:fixed;left:0;right:0;bottom:24px;z-index:5;text-align:center;font-size:15px;opacity:.9;pointer-events:none;text-shadow:0 1px 4px #000}
   #msg{color:#fc8;max-width:320px;min-height:1.4em}
 </style>
@@ -18,82 +17,100 @@
 <div id="start">
   <h2>Bild zum Leben erwecken</h2>
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
-  <button id="go">Start</button>
+  <button id="go" disabled>Lade …</button>
   <p id="msg"></p>
-  <p style="opacity:.4;font-size:12px">Version 3</p>
+  <p style="opacity:.4;font-size:12px">Version 4</p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
 
 <!-- Video liegt außerhalb von a-assets, damit iOS Safari nicht aufs Vorladen wartet -->
 <video id="vid" src="./video.mp4" loop playsinline webkit-playsinline preload="auto" style="display:none"></video>
-
-<a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no"
-         color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
-         vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
-  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-  <a-entity id="target" mindar-image-target="targetIndex: 0">
-    <a-entity video-plane position="0 0 0.01"></a-entity>
-  </a-entity>
-</a-scene>
+<div id="sceneHolder"></div>
 
 <script>
-  window.addEventListener('error', e => { const m=document.getElementById('msg'); if(m) m.textContent='Fehler: '+e.message; });
-  window.addEventListener('unhandledrejection', e => { const m=document.getElementById('msg'); if(m) m.textContent='Fehler: '+(e.reason&&e.reason.message||e.reason); });
-  if (typeof AFRAME === 'undefined') { document.getElementById('msg').textContent = 'Die Bibliotheken (A-Frame/MindAR) konnten nicht geladen werden. Bitte Internetverbindung prüfen.'; }
-</script>
-<script>
-  AFRAME.registerComponent('video-plane', {
-    init() {
-      const v = document.getElementById('vid');
-      const tex = new THREE.VideoTexture(v);
-      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.007), new THREE.MeshBasicMaterial({ map: tex }));
-      this.el.setObject3D('mesh', mesh);
-    }
-  });
-
-  const video = document.getElementById('vid');
-  const hint = document.getElementById('hint');
-  const target = document.getElementById('target');
-  const scene = document.getElementById('scene');
   const msg = document.getElementById('msg');
   const btn = document.getElementById('go');
+  const video = document.getElementById('vid');
+  const hint = document.getElementById('hint');
+  window.addEventListener('error', e => { msg.textContent = 'Fehler: ' + e.message; });
+  window.addEventListener('unhandledrejection', e => { msg.textContent = 'Fehler: ' + (e.reason && e.reason.message || e.reason); });
 
-  target.addEventListener('targetFound', () => { hint.hidden = true; video.play(); });
-  target.addEventListener('targetLost', () => { hint.hidden = false; video.pause(); });
-  scene.addEventListener('arReady', () => { document.getElementById('start').style.display = 'none'; hint.hidden = false; });
-  scene.addEventListener('arError', () => { msg.textContent = 'Fehler beim Start (Kamera oder targets.mind).'; btn.disabled = false; });
-
-  async function checkTarget() {
-    try {
-      const r = await fetch('./targets.mind', { method: 'HEAD', cache: 'no-store' });
-      return r.ok;
-    } catch (e) { return false; }
+  function loadOne(url) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = url; s.onload = resolve; s.onerror = () => reject(new Error('nicht ladbar: ' + url));
+      document.head.appendChild(s);
+    });
+  }
+  async function loadFirst(urls) {
+    for (const u of urls) { try { await loadOne(u); return; } catch (e) {} }
+    throw new Error('Bibliothek konnte nicht geladen werden (' + urls[0] + ')');
   }
 
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    msg.textContent = 'Kamera wird gestartet …';
-    // Videowiedergabe per Klick freischalten (iOS)
-    video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => {});
+  async function boot() {
+    await loadFirst([
+      'https://aframe.io/releases/1.5.0/aframe.min.js',
+      'https://cdn.jsdelivr.net/npm/aframe@1.5.0/dist/aframe.min.js',
+      'https://unpkg.com/aframe@1.5.0/dist/aframe.min.js'
+    ]);
+    await loadFirst([
+      'https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.2.5/dist/mindar-image-aframe.prod.js',
+      'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js',
+      'https://unpkg.com/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js'
+    ]);
 
-    const slow = setTimeout(async () => {
-      msg.textContent = (await checkTarget())
-        ? 'Das dauert ungewöhnlich lange. Bitte Safari komplett schließen und neu versuchen.'
-        : 'Die Datei targets.mind wurde nicht gefunden.';
-      btn.disabled = false;
-    }, 20000);
+    AFRAME.registerComponent('video-plane', {
+      init() {
+        const tex = new THREE.VideoTexture(video);
+        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.007), new THREE.MeshBasicMaterial({ map: tex }));
+        this.el.setObject3D('mesh', mesh);
+      }
+    });
 
-    try {
-      if (!scene.hasLoaded) await new Promise(res => scene.addEventListener('loaded', res, { once: true }));
-      await scene.systems['mindar-image-system'].start();
-      clearTimeout(slow);
-    } catch (e) {
-      clearTimeout(slow);
-      msg.textContent = 'Start fehlgeschlagen: ' + (e && e.message ? e.message : e);
-      btn.disabled = false;
-    }
-  });
+    document.getElementById('sceneHolder').innerHTML = `
+      <a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no"
+               color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
+               vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+        <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+        <a-entity id="target" mindar-image-target="targetIndex: 0">
+          <a-entity video-plane position="0 0 0.01"></a-entity>
+        </a-entity>
+      </a-scene>`;
+
+    const scene = document.getElementById('scene');
+    const target = document.getElementById('target');
+    target.addEventListener('targetFound', () => { hint.hidden = true; video.play(); });
+    target.addEventListener('targetLost', () => { hint.hidden = false; video.pause(); });
+    scene.addEventListener('arReady', () => { document.getElementById('start').style.display = 'none'; hint.hidden = false; });
+    scene.addEventListener('arError', () => { msg.textContent = 'Fehler beim Start (Kamera oder targets.mind).'; btn.disabled = false; });
+
+    btn.textContent = 'Start';
+    btn.disabled = false;
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      msg.textContent = 'Kamera wird gestartet …';
+      video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => {});
+      const slow = setTimeout(async () => {
+        let ok = false;
+        try { ok = (await fetch('./targets.mind', { method: 'HEAD', cache: 'no-store' })).ok; } catch (e) {}
+        msg.textContent = ok ? 'Das dauert ungewöhnlich lange. Bitte Seite neu laden und nochmal versuchen.'
+                             : 'Die Datei targets.mind wurde nicht gefunden.';
+        btn.disabled = false;
+      }, 20000);
+      try {
+        if (!scene.hasLoaded) await new Promise(res => scene.addEventListener('loaded', res, { once: true }));
+        await scene.systems['mindar-image-system'].start();
+        clearTimeout(slow);
+      } catch (e) {
+        clearTimeout(slow);
+        msg.textContent = 'Start fehlgeschlagen: ' + (e && e.message ? e.message : e);
+        btn.disabled = false;
+      }
+    });
+  }
+  boot().catch(e => { msg.textContent = e.message; btn.textContent = 'Fehler'; });
 </script>
 </body>
 </html>

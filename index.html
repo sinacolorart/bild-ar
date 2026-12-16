@@ -11,7 +11,7 @@
   #start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#111;text-align:center;padding:24px}
   #start button{font-size:18px;padding:14px 28px;border:0;border-radius:999px;background:#fff;color:#111}
   #hint{position:fixed;left:0;right:0;bottom:24px;z-index:5;text-align:center;font-size:15px;opacity:.9;pointer-events:none;text-shadow:0 1px 4px #000}
-  #err{color:#f88}
+  #err{color:#f88;max-width:320px}
 </style>
 </head>
 <body>
@@ -40,21 +40,39 @@
   const video = document.getElementById('vid');
   const hint = document.getElementById('hint');
   const target = document.getElementById('target');
+  const scene = document.getElementById('scene');
+  const err = document.getElementById('err');
+  const btn = document.getElementById('go');
+
   target.addEventListener('targetFound', () => { hint.hidden = true; video.play(); });
   target.addEventListener('targetLost', () => { hint.hidden = false; video.pause(); });
+  scene.addEventListener('arReady', () => { document.getElementById('start').style.display = 'none'; hint.hidden = false; });
+  scene.addEventListener('arError', () => { err.textContent = 'Fehler beim Start der Kamera oder beim Laden von targets.mind.'; btn.disabled = false; });
 
-  document.getElementById('go').addEventListener('click', async () => {
+  btn.addEventListener('click', async () => {
+    err.textContent = '';
+    btn.disabled = true;
+    // Videowiedergabe per Klick freischalten (iOS), ohne darauf zu warten
+    video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => {});
+
+    // 1) Ist targets.mind erreichbar?
     try {
-      // Videowiedergabe per Nutzerklick freischalten (nötig auf iOS/Android)
-      await video.play(); video.pause(); video.currentTime = 0;
-    } catch(e) {}
-    try {
-      const sys = document.getElementById('scene').systems['mindar-image-system'];
-      await sys.start();
-      document.getElementById('start').style.display = 'none';
-      hint.hidden = false;
+      const r = await fetch('./targets.mind', { method: 'HEAD', cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
     } catch (e) {
-      document.getElementById('err').textContent = 'Kamera konnte nicht gestartet werden. Bitte Kamera-Zugriff erlauben und die Seite über https öffnen.';
+      err.textContent = 'Die Datei targets.mind wurde nicht gefunden. Sie muss im selben Ordner wie index.html liegen und genau so heißen.';
+      btn.disabled = false; return;
+    }
+
+    // 2) Kamera + Erkennung starten
+    err.textContent = 'Kamera wird gestartet …';
+    try {
+      if (!scene.hasLoaded) await new Promise(res => scene.addEventListener('loaded', res, { once: true }));
+      await scene.systems['mindar-image-system'].start();
+      err.textContent = '';
+    } catch (e) {
+      err.textContent = 'Start fehlgeschlagen: ' + (e && e.message ? e.message : e);
+      btn.disabled = false;
     }
   });
 </script>

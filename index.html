@@ -29,7 +29,7 @@
   <p>Tippe auf Start, erlaube die Kamera und richte sie auf das Bild.</p>
   <button id="go" disabled>Lade …</button>
   <p id="msg"></p>
-  <p style="opacity:.4;font-size:12px">Version 14</p>
+  <p style="opacity:.4;font-size:12px">Version 15</p>
 </div>
 <div id="hint" hidden>Kamera auf das Bild richten …</div>
 <div id="tap" hidden>Tippen für Ton</div>
@@ -82,8 +82,9 @@
       }
     });
 
+    const MINCF = new URLSearchParams(location.search).get('f') === 'std' ? 0.001 : 0.00005;
     document.getElementById('sceneHolder').innerHTML = `
-      <a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; filterMinCF: 0.00005; filterBeta: 1000; warmupTolerance: 5; missTolerance: 15"
+      <a-scene id="scene" mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; uiLoading: no; uiScanning: no; filterMinCF: ${MINCF}; filterBeta: 1000; warmupTolerance: 5; missTolerance: 15"
                color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
                vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
         <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
@@ -134,6 +135,7 @@
     // Ruhezone: Stärke per Link einstellbar, z. B. ...index.html?d=2 (Standard 1, größer = ruhiger)
     const level = parseFloat(new URLSearchParams(location.search).get('d')) || 1;
     const DZ_P = 0.012 * level, DZ_A = 0.02 * level;
+    const RAW = new URLSearchParams(location.search).get('roh') === '1';
 
     const tapEl = document.getElementById('tap');
     let lastTry = 0, trying = false;
@@ -164,7 +166,7 @@
         if (!have) { cp.copy(P); cq.copy(Q); cs.copy(S); have = true; }
         else {
           const exP = Math.max(0, cp.distanceTo(P) - DZ_P), exA = Math.max(0, cq.angleTo(Q) - DZ_A);
-          const a = Math.min(1, 0.015 + exP * 20 + exA * 8);
+          const a = RAW ? 1 : Math.min(1, 0.015 + exP * 20 + exA * 8);
           cp.lerp(P, a); cq.slerp(Q, a); cs.lerp(S, a);
         }
         lastSeen = now;

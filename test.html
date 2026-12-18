@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Test</title>
+<title>Test 2</title>
 <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 <script src="https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.2.5/dist/mindar-image-aframe.prod.js"></script>
-<style>body{margin:0;overflow:hidden}</style>
+<style>body{margin:0}
+  .example-container{overflow:hidden;position:absolute;width:100%;height:100%}</style>
 </head>
 <body>
+<div class="example-container">
 <a-scene mindar-image="imageTargetSrc: ./targets.mind;" color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
   <a-assets>
     <video id="vid" src="./video.mp4" preload="auto" loop crossorigin="anonymous" playsinline webkit-playsinline muted></video>
@@ -18,6 +20,7 @@
     <a-video src="#vid" position="0 0 0" width="1" height="1.007" rotation="0 0 0"></a-video>
   </a-entity>
 </a-scene>
+</div>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     const v = document.getElementById('vid');
